@@ -1,0 +1,601 @@
+<link rel="stylesheet" href="{{ 'cs-collection.css' | asset_url }}">
+
+<section class="cs-collection">
+    <div class="cs-collection__container">
+        <div class="cs-collection__content">
+            <h2 class="cs-collection__title">
+                {{ section.settings.title | default: 'Tisso vison in the wild' }}
+            </h2>
+            <div class="cs-collection__grid">
+                {% for block in section.blocks %}
+                    {%- assign product = all_products[block.settings.product] -%}
+                    {% if block.type == 'product' %}
+                        <div class="cs-collection__product" {{ block.shopify_attributes }}>
+                            <div class="cs-collection__product-image-wrapper">
+                                <img 
+                                    src="{{ product.featured_image | image_url: width: 400 }}" 
+                                    alt="{{ product.title }}"
+                                    class="cs-collection__product-image"
+                                    loading="lazy"
+                                    width="400"
+                                    height="400"
+                                >
+                                <button 
+                                    class="cs-collection__plus-icon"
+                                    data-product-handle="{{ product.handle }}"
+                                    style="
+                                        top: {{ block.settings.plus_icon_position_y }}%;
+                                        left: {{ block.settings.plus_icon_position_x }}%;
+                                    "
+                                >
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M12 4V20M4 12H20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Product Popup Modal -->
+<div class="cs-collection__popup" id="productPopup">
+    <div class="cs-collection__popup-overlay"></div>
+    
+    <div class="cs-collection__popup-content">
+        <button class="cs-collection__popup-close" id="closePopup">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </button>
+        
+        <div class="cs-collection__popup-body">
+            <div class="cs-collection__popup-image">
+                <img id="popupProductImage" src="" alt="" width="120" height="140">
+            </div>
+            
+            <div class="cs-collection__popup-details">
+                <h3 class="cs-collection__popup-title" id="popupProductTitle"></h3>
+                <p class="cs-collection__popup-price" id="popupProductPrice"></p>
+                <p class="cs-collection__popup-description" id="popupProductDescription"></p>
+            </div>
+        </div>
+        <div class="cs-collection__popup-actions">
+            <div class="cs-collection__popup-options">
+                <div class="cs-collection__popup-color" id="popupColorSection" style="display: none;">
+                    <label>Color</label>
+                    <div class="cs-collection__popup-color-options" id="popupColorOptions"></div>
+                </div>
+                
+                <div class="cs-collection__popup-size" id="popupSizeSection" style="display: none;">
+                    <label>Size</label>
+                    <select class="cs-collection__popup-size-select" id="popupSizeSelect">
+                        <option value="">Choose your size</option>
+                    </select>
+                </div>
+            </div>
+            
+            <button class="cs-collection__popup-add-to-cart" id="addToCartBtn">
+                ADD TO CART
+                <svg class="cs-banner-header__cta-arrow" width="28" height="13" viewBox="0 0 28 13" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M1.11108 5.74402L0.361084 5.74402L0.361084 7.24402L1.11108 7.24402L1.11108 5.74402ZM27.1487 7.02435C27.4416 6.73146 27.4416 6.25658 27.1487 5.96369L22.3757 1.19072C22.0828 0.897826 21.6079 0.897826 21.315 1.19072C21.0221 1.48361 21.0221 1.95849 21.315 2.25138L25.5577 6.49402L21.315 10.7367C21.0221 11.0296 21.0221 11.5044 21.315 11.7973C21.6079 12.0902 22.0828 12.0902 22.3757 11.7973L27.1487 7.02435ZM1.11108 7.24402L26.6183 7.24402L26.6183 5.74402L1.11108 5.74402L1.11108 7.24402Z"/>
+                </svg>
+            </button>
+            
+            <!-- Special variant indicator -->
+            <div class="cs-collection__popup-special-indicator" id="specialVariantIndicator" style="display: none;">
+                <p>✨ Special item will be added automatically!</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const popup = document.getElementById('productPopup');
+    const closePopup = document.getElementById('closePopup');
+    const overlay = document.querySelector('.cs-collection__popup-overlay');
+    const plusIcons = document.querySelectorAll('.cs-collection__plus-icon');
+    const addToCartBtn = document.getElementById('addToCartBtn');
+    
+    let selectedVariant = null;
+    let currentProduct = null;
+    let selectedColor = null;
+    let selectedSize = null;
+    
+    // Open popup when plus icon is clicked
+    plusIcons.forEach(icon => {
+        icon.addEventListener('click', function(e) {
+            e.preventDefault();
+            const productHandle = this.getAttribute('data-product-handle');
+            openProductPopup(productHandle);
+        });
+    });
+    
+    // Close popup
+    function closeProductPopup() {
+        popup.classList.remove('is-open');
+        document.body.style.overflow = 'auto';
+        // Reset state
+        selectedVariant = null;
+        currentProduct = null;
+        selectedColor = null;
+        selectedSize = null;
+        addToCartBtn.disabled = true;
+    }
+    
+    closePopup.addEventListener('click', closeProductPopup);
+    overlay.addEventListener('click', closeProductPopup);
+    
+    // Close on escape key
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && popup.classList.contains('is-open')) {
+            closeProductPopup();
+        }
+    });
+    
+    // Open popup with product data
+    function openProductPopup(productHandle) {
+        // First try to get product data from the page if available
+        const productBlock = document.querySelector(`[data-product-handle="${productHandle}"]`).closest('.cs-collection__product');
+        const productImage = productBlock.querySelector('.cs-collection__product-image').src;
+        const productTitle = productBlock.querySelector('.cs-collection__product-image').alt;
+        
+        // Set basic info immediately
+        document.getElementById('popupProductImage').src = productImage;
+        document.getElementById('popupProductTitle').textContent = productTitle;
+        
+        // Try to fetch detailed product data from Shopify
+        fetch(`/products/${productHandle}.js`)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Product not found');
+                }
+                return response.json();
+            })
+            .then(product => {
+                currentProduct = product;
+                displayProductInPopup(product);
+                setupProductOptions(product);
+                popup.classList.add('is-open');
+                document.body.style.overflow = 'hidden';
+            })
+            .catch(error => {
+                console.error('Error fetching product:', error);
+                // Use fallback data from the block
+                displayFallbackProductInfo(productBlock);
+                popup.classList.add('is-open');
+                document.body.style.overflow = 'hidden';
+            });
+    }
+    
+    function displayProductInPopup(product) {
+        // Product data is already set, just update price and description
+        document.getElementById('popupProductPrice').textContent = formatPrice(product.price);
+        document.getElementById('popupProductDescription').innerHTML = product.description || 'Product description not available.';
+    }
+    
+    function displayFallbackProductInfo(productBlock) {
+        // Use data from the block settings as fallback
+        const productImage = productBlock.querySelector('.cs-collection__product-image').src;
+        const productTitle = productBlock.querySelector('.cs-collection__product-image').alt;
+        
+        // Set fallback content
+        document.getElementById('popupProductImage').src = productImage;
+        document.getElementById('popupProductTitle').textContent = productTitle;
+        document.getElementById('popupProductPrice').textContent = '€980,00';
+        document.getElementById('popupProductDescription').textContent = 'Product details not available.';
+        
+        // Hide options sections since we don't have variant data
+        document.getElementById('popupColorSection').style.display = 'none';
+        document.getElementById('popupSizeSection').style.display = 'none';
+        
+        // Enable add to cart button for fallback
+        addToCartBtn.disabled = false;
+        selectedVariant = { id: 'fallback', price: 98000 }; // Fallback variant
+    }
+    
+    function setupProductOptions(product) {
+        const colorSection = document.getElementById('popupColorSection');
+        const sizeSection = document.getElementById('popupSizeSection');
+        const colorOptions = document.getElementById('popupColorOptions');
+        const sizeSelect = document.getElementById('popupSizeSelect');
+        
+        // Reset sections
+        colorSection.style.display = 'none';
+        sizeSection.style.display = 'none';
+        colorOptions.innerHTML = '';
+        sizeSelect.innerHTML = '<option value="">Choose your size</option>';
+        
+        // Get available options from variants
+        const options = product.options || [];
+        const variants = product.variants || [];
+        
+        if (variants.length > 0) {
+            // Find color and size options
+            const colorOption = options.find(opt => 
+                opt.name.toLowerCase().includes('color') || 
+                opt.name.toLowerCase().includes('colour')
+            );
+            const sizeOption = options.find(opt => 
+                opt.name.toLowerCase().includes('size')
+            );
+            
+            // Setup color options
+            if (colorOption && colorOption.values.length > 1) {
+                colorSection.style.display = 'block';
+                console.log('Available colors:', colorOption.values); // Debug log
+
+                
+                colorOption.values.forEach((color, index) => {
+                    const colorBtn = document.createElement('div');
+                    colorBtn.className = 'cs-collection__popup-color-option';
+                    colorBtn.dataset.colorIndex = index;
+                    
+                    // Create color span element
+                    const spanbtn = document.createElement('span');
+                    spanbtn.className = `cs-collection__popup-color-option-span ${color.toLowerCase()}`;
+                    
+                    // Create text element
+                    const colorText = document.createElement('span');
+                    colorText.textContent = color;
+                    colorText.className = 'cs-collection__popup-color-text';
+                    
+                    // Append both span and text to button
+                    colorBtn.appendChild(spanbtn);
+                    colorBtn.appendChild(colorText);
+                    
+                    if (index === 0) {
+                        colorBtn.classList.add('active');
+                        selectedColor = color; // Set initial color
+                        console.log('Initial color set:', selectedColor); // Debug log
+                    }
+                    
+                    colorBtn.addEventListener('click', function() {
+                        document.querySelectorAll('.cs-collection__popup-color-option').forEach(opt => opt.classList.remove('active'));
+                        this.classList.add('active');
+                        selectedColor = color; // Use the color variable directly
+                        console.log('Color selected:', selectedColor); // Debug log
+                        updateSelectedVariant();
+                    });
+                    
+                    colorOptions.appendChild(colorBtn);
+                });
+            }
+            
+            // Setup size options
+            if (sizeOption && sizeOption.values.length > 1) {
+                sizeSection.style.display = 'block';
+                sizeOption.values.forEach(size => {
+                    const sizeOption = document.createElement('option');
+                    sizeOption.value = size;
+                    sizeOption.textContent = size;
+                    sizeSelect.appendChild(sizeOption);
+                });
+                
+                sizeSelect.addEventListener('change', function() {
+                    selectedSize = this.value; // Store selected size
+                    console.log('Size selected:', selectedSize); // Debug log
+                    updateSelectedVariant();
+                });
+            }
+            
+            // If no options, enable add to cart with first variant
+            if (options.length === 0 || (options.length === 1 && options[0].values.length === 1)) {
+                selectedVariant = variants[0];
+                addToCartBtn.disabled = false;
+            }
+        }
+    }
+    
+    function updateSelectedVariant() {
+        if (!currentProduct || !currentProduct.variants) return;
+        
+        const variants = currentProduct.variants;
+        
+        // Find matching variant based on selections
+        const matchingVariant = variants.find(variant => {
+            // Check if variant matches selected color and size
+            const colorMatch = !selectedColor || variant.option1 === selectedColor || variant.option2 === selectedColor;
+            const sizeMatch = !selectedSize || variant.option1 === selectedSize || variant.option2 === selectedSize;
+            
+            // If both color and size are selected, both must match
+            if (selectedColor && selectedSize) {
+                return (variant.option1 === selectedColor && variant.option2 === selectedSize) ||
+                       (variant.option1 === selectedSize && variant.option2 === selectedColor);
+            }
+            // If only color is selected
+            else if (selectedColor) {
+                return colorMatch;
+            }
+            // If only size is selected
+            else if (selectedSize) {
+                return sizeMatch;
+            }
+            // If nothing is selected, use first variant
+            return true;
+        });
+        
+        if (matchingVariant) {
+            // Update price
+            document.getElementById('popupProductPrice').textContent = formatPrice(matchingVariant.price);
+            
+            // Enable add to cart button
+            addToCartBtn.disabled = false;
+            
+            // Store selected variant
+            selectedVariant = matchingVariant;
+            
+            // Show/hide special variant indicator
+            const specialIndicator = document.getElementById('specialVariantIndicator');
+            if (selectedColor === 'Black' && selectedSize === 'Medium') {
+                specialIndicator.style.display = 'block';
+            } else {
+                specialIndicator.style.display = 'none';
+            }
+        } else {
+            addToCartBtn.disabled = true;
+            // Hide special variant indicator if no variant matches
+            document.getElementById('specialVariantIndicator').style.display = 'none';
+        }
+    }
+    
+    function formatPrice(price) {
+        return new Intl.NumberFormat('de-DE', {
+            style: 'currency',
+            currency: 'EUR'
+        }).format(price / 100);
+    }
+    
+    // Add to cart functionality
+    addToCartBtn.addEventListener('click', function() {
+        // Check if we have a valid variant selected
+        if (!selectedVariant) {
+            // If no variant is selected but we have a current product, try to use the first variant
+            if (currentProduct && currentProduct.variants && currentProduct.variants.length > 0) {
+                selectedVariant = currentProduct.variants[0];
+            } else {
+                alert('Please select product options before adding to cart.');
+                return;
+            }
+        }
+        
+        // Check if this is a fallback variant
+        if (selectedVariant.id === 'fallback') {
+            alert('This is a demo product. Please visit the product page to add to cart.');
+            return;
+        }
+        
+        // Check if black and medium are selected to add the special variant
+        const shouldAddSpecialVariant = (
+            (selectedColor && selectedColor.toLowerCase().includes('black')) && 
+            (selectedSize && (
+                selectedSize.toLowerCase().includes('medium') || 
+                selectedSize.toLowerCase() === 'm' ||
+                selectedSize.toLowerCase() === 'med'
+            ))
+        );
+        
+        // Debug logging
+        console.log('Selected Color:', selectedColor);
+        console.log('Selected Size:', selectedSize);
+        console.log('Should add special variant:', shouldAddSpecialVariant);
+        console.log('Color check:', selectedColor && selectedColor.toLowerCase().includes('black'));
+        console.log('Size check:', selectedSize && (
+            selectedSize.toLowerCase().includes('medium') || 
+            selectedSize.toLowerCase() === 'm' ||
+            selectedSize.toLowerCase() === 'med'
+        ));
+        
+        const variantsToAdd = [
+            { id: selectedVariant.id, quantity: 1 }
+        ];
+        
+        // Add the special variant if conditions are met
+        if (shouldAddSpecialVariant) {
+            variantsToAdd.push({ id: '45197327270044', quantity: 1 });
+            console.log('Special variant will be added:', variantsToAdd); // Debug log
+        }
+        
+        // Add all variants to cart
+        addVariantsToCart(variantsToAdd, shouldAddSpecialVariant);
+    });
+    
+    // Function to add multiple variants to cart
+    function addVariantsToCart(variants, isSpecialVariant = false) {
+        console.log('Adding variants to cart:', variants); // Debug log
+        
+        // If only one variant, use the simple add to cart
+        if (variants.length === 1) {
+            addSingleVariantToCart(variants[0]);
+            return;
+        }
+        
+        // For multiple variants, add them sequentially
+        let addedCount = 0;
+        const totalVariants = variants.length;
+        
+        variants.forEach((variant, index) => {
+            console.log(`Adding variant ${index + 1}/${totalVariants}:`, variant); // Debug log
+            
+            fetch('/cart/add.js', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    id: variant.id,
+                    quantity: variant.quantity
+                })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`Failed to add variant ${variant.id} to cart`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                addedCount++;
+                console.log(`Successfully added variant ${variant.id}. Progress: ${addedCount}/${totalVariants}`); // Debug log
+                
+                // If all variants were added successfully
+                if (addedCount === totalVariants) {
+                    // Success - close popup and show confirmation
+                    closeProductPopup();
+                    
+                    // Show success message
+                    if (isSpecialVariant) {
+                        showAddToCartSuccess('Product and special item added to cart!');
+                    } else {
+                        showAddToCartSuccess('Product added to cart!');
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Error adding variant to cart:', error);
+                alert(`Error adding item to cart: ${error.message}`);
+            });
+        });
+    }
+    
+    // Function to add a single variant to cart
+    function addSingleVariantToCart(variant) {
+        fetch('/cart/add.js', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                id: variant.id,
+                quantity: variant.quantity
+            })
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Failed to add to cart');
+            }
+            return response.json();
+        })
+        .then(data => {
+            // Success - close popup and show confirmation
+            closeProductPopup();
+            
+            // Show success message
+            showAddToCartSuccess('Product added to cart!');
+        })
+        .catch(error => {
+            console.error('Error adding to cart:', error);
+            alert('Error adding product to cart. Please try again.');
+        });
+    }
+    
+    function showAddToCartSuccess(message = 'Product added to cart!') {
+        // Create and show success message
+        const successMsg = document.createElement('div');
+        successMsg.className = 'cs-collection__success-message';
+        successMsg.textContent = message;
+        successMsg.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #4CAF50;
+            color: white;
+            padding: 16px 24px;
+            border-radius: 8px;
+            z-index: 10001;
+            animation: slideInRight 0.3s ease;
+        `;
+        
+        document.body.appendChild(successMsg);
+        
+        // Remove after 3 seconds
+        setTimeout(() => {
+            successMsg.remove();
+        }, 3000);
+    }
+});
+</script>
+
+<style>
+@keyframes slideInRight {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+</style>
+
+{% schema %}
+{
+  "name": "Custom Product Collection",
+  "tag": "section",
+  "class": "cs-collection",
+  "settings": [
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Section Title",
+      "default": "Featured Products"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "product",
+      "name": "Product",
+      "settings": [
+        {
+          "type": "product",
+          "id": "product",
+          "label": "Product"
+        },
+        {
+          "type": "range",
+          "id": "plus_icon_position_x",
+          "label": "Plus Icon X Position",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 80,
+          "unit": "%"
+        },
+        {
+          "type": "range",
+          "id": "plus_icon_position_y",
+          "label": "Plus Icon Y Position",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "default": 20,
+          "unit": "%"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Custom Product Collection",
+      "blocks": [
+        {
+          "type": "product"
+        },
+        {
+          "type": "product"
+        },
+        {
+          "type": "product"
+        }
+      ]
+    }
+  ]
+}
+{% endschema %}
+
+
+
