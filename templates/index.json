@@ -6,7 +6,8 @@
  * or related systems. Please exercise caution as any changes
  * made to this file may be overwritten.
  * ------------------------------------------------------------
- */{
+ */
+{
   "sections": {
     "hero_jVaWmY": {
       "type": "hero",
@@ -57,10 +58,12 @@
         "text_YLPk4p",
         "button_H9gpTf"
       ],
+      "disabled": true,
       "name": "t:names.hero",
       "settings": {
         "media_type_1": "image",
         "media_type_2": "image",
+        "link": "",
         "open_in_new_tab": false,
         "content_direction": "column",
         "vertical_on_mobile": true,
@@ -257,6 +260,7 @@
           ]
         }
       },
+      "disabled": true,
       "name": "Featured collection",
       "settings": {
         "collection": "all",
@@ -277,10 +281,98 @@
         "padding-block-start": 48,
         "padding-block-end": 48
       }
+    },
+    "cs_hero_banner_x7xa84": {
+      "type": "Cs-hero-banner",
+      "name": "Custom Hero Banner",
+      "settings": {
+        "title": "Tisso Vision",
+        "description": "Find the ideal gift for your loved ones.",
+        "button_text": "Choose Gift",
+        "button_url": "shopify://collections",
+        "button_color": "#fff544",
+        "button_text_color": "#000000",
+        "background_image": "shopify://shop_images/bg.png",
+        "mobile_background_image": "shopify://shop_images/bgm.png",
+        "heading": "The Gift Guide",
+        "cta_description": "Discover Joy: Your Ultimate Holiday Gift Destination. Explore our curated selection and find the perfect gifts to delight your loved ones this holiday season.",
+        "cta_description_mobile": "",
+        "cta_url": "shopify://collections",
+        "cta_color": "#000000",
+        "cta_text_color": "#ffffff",
+        "cta_text": "Shop Now"
+      }
+    },
+    "cs_collection_iCQBi9": {
+      "type": "cs-collection",
+      "blocks": {
+        "product_MekWVf": {
+          "type": "product",
+          "settings": {
+            "product": "black-leather-bag",
+            "plus_icon_position_x": 53,
+            "plus_icon_position_y": 58
+          }
+        },
+        "product_bXrXMf": {
+          "type": "product",
+          "settings": {
+            "product": "blue-silk-tuxedo",
+            "plus_icon_position_x": 80,
+            "plus_icon_position_y": 62
+          }
+        },
+        "product_3KmpNN": {
+          "type": "product",
+          "settings": {
+            "product": "chequered-red-shirt",
+            "plus_icon_position_x": 43,
+            "plus_icon_position_y": 20
+          }
+        },
+        "product_RKxCdi": {
+          "type": "product",
+          "settings": {
+            "product": "classic-leather-jacket",
+            "plus_icon_position_x": 80,
+            "plus_icon_position_y": 20
+          }
+        },
+        "product_GPA9cC": {
+          "type": "product",
+          "settings": {
+            "product": "classic-varsity-top",
+            "plus_icon_position_x": 48,
+            "plus_icon_position_y": 40
+          }
+        },
+        "product_VTB78q": {
+          "type": "product",
+          "settings": {
+            "product": "dark-denim-top",
+            "plus_icon_position_x": 80,
+            "plus_icon_position_y": 41
+          }
+        }
+      },
+      "block_order": [
+        "product_MekWVf",
+        "product_bXrXMf",
+        "product_3KmpNN",
+        "product_RKxCdi",
+        "product_GPA9cC",
+        "product_VTB78q"
+      ],
+      "name": "Custom Product Collection",
+      "settings": {
+        "title": "Tisso vison in the wild"
+      }
     }
   },
   "order": [
     "hero_jVaWmY",
-    "product_list_fa6P9H"
+    "product_list_fa6P9H",
+    "cs_hero_banner_x7xa84",
+    "cs_collection_iCQBi9"
   ]
 }
